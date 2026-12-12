@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BTS Official Light Stick Ver.4 Simulator</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: radial-gradient(circle at 50% 35%, #191326 0%, #07060b 80%);
+    color: #f3effa;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 14px 20px;
+    overflow-x: hidden;
+  }
+
+  header {
+    text-align: center;
+    z-index: 10;
+    transition: opacity 0.25s ease;
+  }
+
+  .title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: #e2d8f8;
+  }
+
+  .subtitle {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: #8b7ea8;
+    margin-top: 3px;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    color: #d6cceb;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #555;
+    box-shadow: 0 0 6px transparent;
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+
+  /* Stage & Lightstick Assembly */
+  .stage {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 380px;
+    margin: 10px 0;
+  }
+
+  .ambient-aura {
+    position: absolute;
+    top: 34%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(168, 85, 247, 0.35) 0%, rgba(168, 85, 247, 0) 70%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    filter: blur(14px);
+  }
+
+  .lightstick {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 2;
+    transform-origin: 50% 50%;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lightstick.shake-anim {
+    animation: stickShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+  }
+
+  @keyframes stickShake {
+    10%, 90% { transform: scale(var(--stick-scale, 1)) rotate(-3deg); }
+    20%, 80% { transform: scale(var(--stick-scale, 1)) rotate(5deg); }
+    30%, 50%, 70% { transform: scale(var(--stick-scale, 1)) rotate(-7deg); }
+    40%, 60% { transform: scale(var(--stick-scale, 1)) rotate(7deg); }
+  }
+
+  /* Top Fuse / Detachable Cap (Ver. 4 sleek black style) */
+  .fuse-cap {
+    width: 34px;
+    height: 16px;
+    background: linear-gradient(90deg, #101014, #2a2a32 45%, #121217);
+    border-radius: 6px 6px 2px 2px;
+    border: 1px solid #383844;
+    position: relative;
+    z-index: 4;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  }
+
+  .fuse-tip {
+    width: 14px;
+    height: 8px;
+    background: linear-gradient(90deg, #1b1b22, #464654, #1b1b22);
+    border-radius: 3px 3px 0 0;
+    margin: -7px auto 0;
+    border: 1px solid #484856;
+    border-bottom: none;
+  }
+
+  /* Globe */
+  .globe-wrapper {
+    position: relative;
+    width: 184px;
+    height: 184px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.22) 0%, rgba(215,220,235,0.09) 55%, rgba(25,25,35,0.45) 100%);
+    box-shadow:
+      inset 0 0 22px rgba(255, 255, 255, 0.25),
+      inset -10px -14px 26px rgba(0, 0, 0, 0.55),
+      0 8px 25px rgba(0, 0, 0, 0.7);
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+  }
+
+  /* Multi-zone LED core for Ver.4 */
+  .led-core {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.12s linear;
+  }
+
+  /* Frosted dome reflection & inner diffuser ring */
+  .globe-reflection {
+    position: absolute;
+    top: 12px;
+    left: 24px;
+    width: 62px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0) 100%);
+    transform: rotate(-28deg);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .inner-pillar {
+    position: absolute;
+    bottom: 0;
+    width: 44px;
+    height: 52px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(30,30,40,0.85));
+    border-radius: 14px 14px 0 0;
+    z-index: 3;
+    box-shadow: 0 0 12px rgba(0,0,0,0.4);
+  }
+
+  .globe-branding {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    opacity: 0.78;
+    pointer-events: none;
+  }
+
+  .bts-doors {
+    display: flex;
+    gap: 3px;
+    height: 18px;
+  }
+
+  .door-left {
+    width: 8px;
+    height: 18px;
+    background: rgba(255, 255, 255, 0.85);
+    clip-path: polygon(0 0, 100% 18%, 100% 82%, 0 100%);
+  }
+
+  .door-right {
+    width: 8px;
+    height: 18px;
+    background: rgba(255, 255, 255, 0.85);
+    clip-path: polygon(0 18%, 100% 0, 100% 100%, 0 82%);
+  }
+
+  .brand-label {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  }
+
+  /* Neck & Collar */
+  .collar {
+    width: 68px;
+    height: 22px;
+    margin-top: -6px;
+    background: linear-gradient(90deg, #0d0d11 0%, #2b2b34 38%, #18181f 75%, #0a0a0d 100%);
+    border-radius: 8px 8px 12px 12px;
+    border: 1px solid #353542;
+    z-index: 4;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .collar-ring {
+    width: 64px;
+    height: 3px;
+    background: linear-gradient(90deg, #222, #7a7a8c, #222);
+    border-radius: 2px;
+  }
+
+  /* Handle (Ver.4 all-black sleek cylinder with dual buttons) */
+  .handle {
+    width: 44px;
+    height: 175px;
+    margin-top: -2px;
+    background: linear-gradient(90deg, #0b0b0e 0%, #24242c 35%, #15151b 70%, #09090c 100%);
+    border-left: 1px solid #2b2b35;
+    border-right: 1px solid #1e1e26;
+    border-radius: 4px 4px 14px 14px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 22px;
+    box-shadow: 0 12px 24px rgba(0,0,0,0.85);
+    z-index: 3;
+  }
+
+  /* Two Physical Buttons on Ver.4 Handle */
+  .button-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #0d0d12;
+    padding: 8px 6px;
+    border-radius: 14px;
+    border: 1px solid #32323e;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.8);
+  }
+
+  .hw-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #3a3a46, #16161c);
+    border: 1px solid #4d4d5e;
+    color: #cfc8e0;
+    font-size: 9px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.8);
+    transition: transform 0.08s, border-color 0.2s;
+  }
+
+  .hw-btn:active {
+    transform: scale(0.9);
+  }
+
+  .hw-btn.active-indicator {
+    border-color: #a855f7;
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+  }
+
+  .handle-logo {
+    margin-top: auto;
+    margin-bottom: 18px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #5d5d6e;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+
+  .bottom-cap {
+    width: 46px;
+    height: 14px;
+    margin-top: -6px;
+    background: linear-gradient(90deg, #09090c, #272730 45%, #09090c);
+    border-radius: 4px 4px 12px 12px;
+    border: 1px solid #30303b;
+    z-index: 4;
+  }
+
+  /* Controls Deck */
+  .controls {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(20, 17, 30, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 14px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .control-row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.1px;
+    color: #9e92b8;
+    margin-bottom: 6px;
+  }
+
+  /* 7 Member Mic Colors + Custom */
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+
+  .swatch {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.18);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s, border-color 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .swatch.selected {
+    transform: scale(1.14);
+    border-color: #ffffff;
+    box-shadow: 0 0 10px rgba(255,255,255,0.6);
+  }
+
+  .custom-color-input {
+    opacity: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+
+  /* 8 Official Ver.4 Lighting Modes */
+  .modes-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .mode-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #d8cfe8;
+    padding: 7px 4px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .mode-btn.selected {
+    background: rgba(168, 85, 247, 0.28);
+    border-color: #b779ff;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.35);
+  }
+
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+  }
+
+  .action-btn {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+
+  .btn-power {
+    background: #282238;
+    color: #f3effa;
+  }
+
+  .btn-power.is-on {
+    background: linear-gradient(135deg, #7e22ce, #a855f7);
+    border-color: #d8b4fe;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(168, 85, 247, 0.45);
+  }
+
+  .btn-shake {
+    background: rgba(255, 255, 255, 0.07);
+    color: #e4dcf5;
+  }
+
+  .btn-shake.active {
+    background: linear-gradient(135deg, #be185d, #ec4899);
+    border-color: #fbcfe8;
+    color: #fff;
+  }
+
+  .btn-fullscreen {
+    background: rgba(255, 255, 255, 0.09);
+    color: #e4dcf5;
+    padding: 10px 13px;
+  }
+
+  .btn-fullscreen:active {
+    transform: scale(0.95);
+  }
+
+  .hint {
+    text-align: center;
+    font-size: 10px;
+    color: #7c7096;
+  }
+
+  /* Small Exit Fullscreen Button at Top */
+  .exit-fs-btn {
+    display: none;
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 100;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 15px;
+    line-height: 1;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    transition: background 0.15s, color 0.15s, transform 0.15s;
+  }
+
+  .exit-fs-btn:hover,
+  .exit-fs-btn:active {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    transform: scale(0.94);
+  }
+
+  /* Fullscreen Mode State */
+  body.fullscreen-mode {
+    padding: 0;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  body.fullscreen-mode header,
+  body.fullscreen-mode .controls {
+    display: none !important;
+  }
+
+  body.fullscreen-mode .exit-fs-btn {
+    display: flex;
+  }
+
+  body.fullscreen-mode .stage {
+    max-width: 100vw;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+  }
+
+  body.fullscreen-mode .ambient-aura {
+    width: 85vmin;
+    height: 85vmin;
+    top: 38%;
+  }
+
+  body.fullscreen-mode .lightstick {
+    transform: scale(var(--stick-scale, 1.45));
+  }
+</style>
+</head>
+<body>
+
+  <button class="exit-fs-btn" id="exitFsBtn" title="Выйти из полноэкранного режима" aria-label="Выйти из полноэкранного режима">✕</button>
+
+  <header>
+    <div class="title">BTS Official Light Stick</div>
+    <div class="subtitle">VER. 4 &bull; SELF MODE SIMULATOR</div>
+    <div class="status-pill">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">ВЫКЛЮЧЕН</span>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="ambient-aura" id="ambientAura"></div>
+
+    <div class="lightstick" id="lightstick">
+      <div class="fuse-tip"></div>
+      <div class="fuse-cap"></div>
+
+      <div class="globe-wrapper" id="globeWrapper">
+        <div class="led-core" id="ledCore"></div>
+        <div class="globe-reflection"></div>
+        <div class="globe-branding">
+          <div class="bts-doors">
+            <div class="door-left"></div>
+            <div class="door-right"></div>
+          </div>
+          <div class="brand-label">ARMY</div>
+        </div>
+        <div class="inner-pillar"></div>
+      </div>
+
+      <div class="collar">
+        <div class="collar-ring"></div>
+      </div>
+
+      <div class="handle">
+        <div class="button-panel">
+          <button class="hw-btn" id="hwBtn1" title="Кнопка 1: Вкл/Выкл и смена цвета">C</button>
+          <button class="hw-btn" id="hwBtn2" title="Кнопка 2: Смена режима / Color Shaking">M</button>
+        </div>
+        <div class="handle-logo">BTS VER.4</div>
+      </div>
+
+      <div class="bottom-cap"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <div class="control-row-header">
+        <span>Цвет подсветки (7 микрофонов)</span>
+        <span id="colorNameLabel">ARMY Purple (JK)</span>
+      </div>
+      <div class="color-grid" id="colorGrid"></div>
+    </div>
+
+    <div>
+      <div class="control-row-header">
+        <span>Режим свечения Ver.4</span>
+        <span id="modeNameLabel">Steady On</span>
+      </div>
+      <div class="modes-grid" id="modesGrid"></div>
+    </div>
+
+    <div class="action-row">
+      <button class="action-btn btn-power" id="powerBtn">⏻ Включить</button>
+      <button class="action-btn btn-shake" id="shakeBtn">📳 Shaking</button>
+      <button class="action-btn btn-fullscreen" id="fsBtn" title="На весь экран">⛶</button>
+    </div>
+
+    <div class="hint">Кнопка [C] на ручке меняет цвет &bull; Кнопка [M] меняет режим &bull; [⛶] во весь экран</div>
+  </div>
+
+<script>
+  // 7 official Ver.4 member mic colors + custom color picker
+  const PRESET_COLORS = [
+    { name: "ARMY Purple (JK)", hex: "#9d4edd" },
+    { name: "Silver White (SUGA)", hex: "#f8f9fa" },
+    { name: "Royal Blue (RM)", hex: "#3b82f6" },
+    { name: "Rose Pink (Jin)", hex: "#f472b6" },
+    { name: "Crimson Red (j-hope)", hex: "#ef4444" },
+    { name: "Sunny Yellow (Jimin)", hex: "#facc15" },
+    { name: "Emerald Green (V)", hex: "#10b981" }
+  ];
+
+  // 8 official Ver.4 lighting modes
+  const MODES = [
+    { id: "steady", label: "Steady On" },
+    { id: "slow", label: "Slow" },
+    { id: "normal", label: "Normal" },
+    { id: "fast", label: "Fast" },
+    { id: "wave", label: "Wave" },
+    { id: "rising", label: "Rising" },
+    { id: "rotate", label: "Rotate" },
+    { id: "lightning", label: "Lightning" }
+  ];
+
+  let isOn = false;
+  let currentColorIndex = 0;
+  let currentHex = PRESET_COLORS[0].hex;
+  let currentColorName = PRESET_COLORS[0].name;
+  let currentModeIndex = 0;
+  let shakeMode = false;
+  let animFrameId = null;
+  let lastShakeTime = 0;
+
+  // DOM Elements
+  const ledCore = document.getElementById("ledCore");
+  const globeWrapper = document.getElementById("globeWrapper");
+  const ambientAura = document.getElementById("ambientAura");
+  const statusDot = document.getElementById("statusDot");
+  const statusText = document.getElementById("statusText");
+  const colorNameLabel = document.getElementById("colorNameLabel");
+  const modeNameLabel = document.getElementById("modeNameLabel");
+  const colorGrid = document.getElementById("colorGrid");
+  const modesGrid = document.getElementById("modesGrid");
+  const powerBtn = document.getElementById("powerBtn");
+  const shakeBtn = document.getElementById("shakeBtn");
+  const fsBtn = document.getElementById("fsBtn");
+  const exitFsBtn = document.getElementById("exitFsBtn");
+  const hwBtn1 = document.getElementById("hwBtn1");
+  const hwBtn2 = document.getElementById("hwBtn2");
+  const lightstick = document.getElementById("lightstick");
+
+  function hexToRgb(hex) {
+    const clean = hex.replace("#", "");
+    const num = parseInt(clean, 16);
+    return {
+      r: (num >> 16) & 255,
+      g: (num >> 8) & 255,
+      b: num & 255
+    };
+  }
+
+  function shiftHue(hex, deg) {
+    let { r, g, b } = hexToRgb(hex);
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+    if (max === min) {
+      h = s = 0;
+    } else {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    h = (h + deg / 360 + 1) % 1;
+    function hue2rgb(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1/6) return p + (q - p) * 6 * t;
+      if (t < 1/2) return q;
+      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+      return p;
+    }
+    let r1, g1, b1;
+    if (s === 0) {
+      r1 = g1 = b1 = l;
+    } else {
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r1 = hue2rgb(p, q, h + 1/3);
+      g1 = hue2rgb(p, q, h);
+      b1 = hue2rgb(p, q, h - 1/3);
+    }
+    return `rgb(${Math.round(r1*255)}, ${Math.round(g1*255)}, ${Math.round(b1*255)})`;
+  }
+
+  // Dynamic scale calculation for fullscreen lightstick
+  function updateFullscreenScale() {
+    if (!document.body.classList.contains("fullscreen-mode")) {
+      document.documentElement.style.setProperty("--stick-scale", "1");
+      return;
+    }
+    // Base lightstick dimensions are ~184px wide by ~396px tall
+    const scaleH = (window.innerHeight * 0.88) / 396;
+    const scaleW = (window.innerWidth * 0.85) / 184;
+    const optimalScale = Math.max(1.1, Math.min(scaleH, scaleW));
+    document.documentElement.style.setProperty("--stick-scale", optimalScale.toFixed(3));
+  }
+
+  function enterFullscreen() {
+    document.body.classList.add("fullscreen-mode");
+    updateFullscreenScale();
+    const docEl = document.documentElement;
+    if (docEl.requestFullscreen) {
+      docEl.requestFullscreen().catch(() => {});
+    } else if (docEl.webkitRequestFullscreen) {
+      docEl.webkitRequestFullscreen();
+    }
+  }
+
+  function exitFullscreen() {
+    document.body.classList.remove("fullscreen-mode");
+    updateFullscreenScale();
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitFullscreenElement) {
+      document.webkitExitFullscreen();
+    }
+  }
+
+  fsBtn.addEventListener("click", enterFullscreen);
+  exitFsBtn.addEventListener("click", exitFullscreen);
+  window.addEventListener("resize", updateFullscreenScale);
+
+  // Sync UI if user exits browser native fullscreen via Esc or back gesture
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && document.body.classList.contains("fullscreen-mode")) {
+      document.body.classList.remove("fullscreen-mode");
+      updateFullscreenScale();
+    }
+  });
+
+  // Build color swatches
+  function initColors() {
+    colorGrid.innerHTML = "";
+    PRESET_COLORS.forEach((c, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "swatch" + (idx === currentColorIndex ? " selected" : "");
+      btn.style.background = c.hex;
+      btn.title = c.name;
+      btn.addEventListener("click", () => {
+        if (!isOn) togglePower(true);
+        selectPresetColor(idx);
+      });
+      colorGrid.appendChild(btn);
+    });
+
+    // 8th slot: custom palette
+    const customWrap = document.createElement("div");
+    customWrap.className = "swatch";
+    customWrap.style.background = "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)";
+    customWrap.title = "Свой цвет";
+    const input = document.createElement("input");
+    input.type = "color";
+    input.className = "custom-color-input";
+    input.value = currentHex;
+    input.addEventListener("input", (e) => {
+      if (!isOn) togglePower(true);
+      currentColorIndex = -1;
+      currentHex = e.target.value;
+      currentColorName = "Custom (" + currentHex.toUpperCase() + ")";
+      updateSelectionUI();
+    });
+    customWrap.appendChild(input);
+    colorGrid.appendChild(customWrap);
+  }
+
+  // Build mode buttons
+  function initModes() {
+    modesGrid.innerHTML = "";
+    MODES.forEach((m, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "mode-btn" + (idx === currentModeIndex ? " selected" : "");
+      btn.textContent = m.label;
+      btn.addEventListener("click", () => {
+        if (!isOn) togglePower(true);
+        currentModeIndex = idx;
+        updateSelectionUI();
+      });
+      modesGrid.appendChild(btn);
+    });
+  }
+
+  function selectPresetColor(idx) {
+    currentColorIndex = idx;
+    currentHex = PRESET_COLORS[idx].hex;
+    currentColorName = PRESET_COLORS[idx].name;
+    updateSelectionUI();
+  }
+
+  function updateSelectionUI() {
+    colorNameLabel.textContent = currentColorName;
+    modeNameLabel.textContent = MODES[currentModeIndex].label;
+
+    const swatches = colorGrid.querySelectorAll(".swatch");
+    swatches.forEach((el, i) => {
+      if (currentColorIndex === -1) {
+        el.classList.toggle("selected", i === swatches.length - 1);
+      } else {
+        el.classList.toggle("selected", i === currentColorIndex);
+      }
+    });
+
+    const mBtns = modesGrid.querySelectorAll(".mode-btn");
+    mBtns.forEach((el, i) => {
+      el.classList.toggle("selected", i === currentModeIndex);
+    });
+
+    updateStatusBanner();
+  }
+
+  function updateStatusBanner() {
+    if (!isOn) {
+      statusDot.style.background = "#555";
+      statusDot.style.boxShadow = "none";
+      statusText.textContent = "ВЫКЛЮЧЕН";
+      powerBtn.textContent = "⏻ Включить";
+      powerBtn.classList.remove("is-on");
+      hwBtn1.classList.remove("active-indicator");
+    } else {
+      statusDot.style.background = currentHex;
+      statusDot.style.boxShadow = `0 0 10px ${currentHex}`;
+      const modeStr = shakeMode ? "Color Shaking" : MODES[currentModeIndex].label;
+      statusText.textContent = `${currentColorName} • ${modeStr}`;
+      powerBtn.textContent = "⏻ Выключить";
+      powerBtn.classList.add("is-on");
+      hwBtn1.classList.add("active-indicator");
+    }
+    shakeBtn.classList.toggle("active", shakeMode);
+    hwBtn2.classList.toggle("active-indicator", shakeMode);
+  }
+
+  function togglePower(forceState) {
+    isOn = typeof forceState === "boolean" ? forceState : !isOn;
+    if (!isOn) {
+      shakeMode = false;
+      ledCore.style.opacity = "0";
+      ambientAura.style.opacity = "0";
+      globeWrapper.style.boxShadow =
+        "inset 0 0 22px rgba(255, 255, 255, 0.25), inset -10px -14px 26px rgba(0, 0, 0, 0.55), 0 8px 25px rgba(0, 0, 0, 0.7)";
+      globeWrapper.style.borderColor = "rgba(255, 255, 255, 0.24)";
+    }
+    updateStatusBanner();
+  }
+
+  // Trigger random color change in Color Shaking mode
+  function triggerShakeColor() {
+    if (!isOn) return;
+    lightstick.classList.remove("shake-anim");
+    void lightstick.offsetWidth;
+    lightstick.classList.add("shake-anim");
+
+    if (navigator.vibrate) {
+      navigator.vibrate(45);
+    }
+
+    let nextIdx = Math.floor(Math.random() * PRESET_COLORS.length);
+    if (nextIdx === currentColorIndex) {
+      nextIdx = (nextIdx + 1) % PRESET_COLORS.length;
+    }
+    selectPresetColor(nextIdx);
+  }
+
+  // Main render loop supporting Ver.4 multi-zone LED effects
+  function renderLoop(timestamp) {
+    if (isOn) {
+      const t = timestamp / 1000;
+      const mode = MODES[currentModeIndex].id;
+      const { r, g, b } = hexToRgb(currentHex);
+      const secondaryColor = shiftHue(currentHex, 28);
+      let brightness = 1;
+      let bgStyle = `radial-gradient(circle at 50% 45%, #ffffff 0%, rgba(${r},${g},${b},0.95) 38%, rgba(${r},${g},${b},0.78) 100%)`;
+
+      if (mode === "steady") {
+        brightness = 1;
+      } else if (mode === "slow") {
+        brightness = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2));
+      } else if (mode === "normal") {
+        brightness = (Math.sin(t * 7.5) > 0) ? 1 : 0.15;
+      } else if (mode === "fast") {
+        brightness = (Math.sin(t * 18) > 0) ? 1 : 0.08;
+      } else if (mode === "wave") {
+        const wavePos = 50 + 35 * Math.sin(t * 3.5);
+        bgStyle = `linear-gradient(${(t * 60) % 360}deg, rgba(${r},${g},${b},0.95) 0%, #ffffff ${wavePos}%, ${secondaryColor} 100%)`;
+        brightness = 0.92;
+      } else if (mode === "rising") {
+        const cycle = (t * 0.9) % 1;
+        const fillPct = Math.round(cycle * 100);
+        bgStyle = `linear-gradient(0deg, rgba(${r},${g},${b},1) 0%, #ffffff ${fillPct}%, rgba(${r},${g},${b},0.15) ${Math.min(100, fillPct + 18)}%)`;
+        brightness = 0.4 + 0.6 * cycle;
+      } else if (mode === "rotate") {
+        const angle = (t * 220) % 360;
+        bgStyle = `conic-gradient(from ${angle}deg at 50% 50%, rgba(${r},${g},${b},0.95), #ffffff, ${secondaryColor}, rgba(${r},${g},${b},0.35), rgba(${r},${g},${b},0.95))`;
+        brightness = 0.95;
+      } else if (mode === "lightning") {
+        const pulse = Math.sin(t * 29) * Math.cos(t * 17);
+        brightness = pulse > 0.35 ? 1 : 0.06;
+      }
+
+      ledCore.style.background = bgStyle;
+      ledCore.style.opacity = brightness.toFixed(3);
+
+      ambientAura.style.background = `radial-gradient(circle, rgba(${r},${g},${b},${(0.48 * brightness).toFixed(2)}) 0%, rgba(${r},${g},${b},0) 72%)`;
+      ambientAura.style.opacity = "1";
+
+      globeWrapper.style.boxShadow = `
+        inset 0 0 28px rgba(255, 255, 255, ${(0.55 * brightness).toFixed(2)}),
+        0 0 ${Math.round(36 * brightness)}px rgba(${r},${g},${b},${(0.85 * brightness).toFixed(2)}),
+        0 0 ${Math.round(75 * brightness)}px rgba(${r},${g},${b},${(0.45 * brightness).toFixed(2)})
+      `;
+      globeWrapper.style.borderColor = `rgba(${r},${g},${b},${(0.5 + 0.5 * brightness).toFixed(2)})`;
+    }
+
+    animFrameId = requestAnimationFrame(renderLoop);
+  }
+
+  // Event listeners
+  powerBtn.addEventListener("click", () => togglePower());
+
+  // Hardware Button 1 on handle: cycle colors (or power on if off)
+  hwBtn1.addEventListener("click", () => {
+    if (!isOn) {
+      togglePower(true);
+      return;
+    }
+    const next = (currentColorIndex + 1) % PRESET_COLORS.length;
+    selectPresetColor(next);
+  });
+
+  // Hardware Button 2 on handle: cycle modes
+  hwBtn2.addEventListener("click", () => {
+    if (!isOn) {
+      togglePower(true);
+      return;
+    }
+    currentModeIndex = (currentModeIndex + 1) % MODES.length;
+    updateSelectionUI();
+  });
+
+  // Color Shaking button
+  shakeBtn.addEventListener("click", () => {
+    if (!isOn) togglePower(true);
+    shakeMode = !shakeMode;
+    updateStatusBanner();
+    if (shakeMode) {
+      triggerShakeColor();
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        DeviceMotionEvent.requestPermission().catch(() => {});
+      }
+    }
+  });
+
+  // Tap globe to trigger shake color when Color Shaking is enabled, or cycle color
+  globeWrapper.addEventListener("click", () => {
+    if (!isOn) {
+      togglePower(true);
+      return;
+    }
+    if (shakeMode) {
+      triggerShakeColor();
+    } else {
+      const next = (currentColorIndex + 1) % PRESET_COLORS.length;
+      selectPresetColor(next);
+    }
+  });
+
+  // Accelerometer shake detection on mobile devices
+  window.addEventListener("devicemotion", (event) => {
+    if (!isOn || !shakeMode) return;
+    const acc = event.accelerationIncludingGravity || event.acceleration;
+    if (!acc) return;
+    const magnitude = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+    const now = Date.now();
+    if (magnitude > 21 && now - lastShakeTime > 550) {
+      lastShakeTime = now;
+      triggerShakeColor();
+    }
+  });
+
+  initColors();
+  initModes();
+  updateSelectionUI();
+  animFrameId = requestAnimationFrame(renderLoop);
+</script>
+</body>
+</html>
